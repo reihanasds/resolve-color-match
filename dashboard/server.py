@@ -28,6 +28,12 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from PIL import Image, UnidentifiedImageError
 
+from engine.camera_idts import (
+    SUPPORTED_IDTS,
+    apply_extended_idt,
+    get_idt_catalog,
+    infer_idt_from_filename,
+)
 from engine.node_decomposer import NodeMatchConfig, run_multinode_match
 from lut_match import (
     ColoristTrim,
@@ -38,7 +44,7 @@ from lut_match import (
     save_image,
     solve_lut,
 )
-from lut_match.color import SUPPORTED_IDTS
+from lut_match.color import SUPPORTED_IDTS as BASE_SUPPORTED_IDTS
 
 DASHBOARD_DIR = Path(__file__).resolve().parent
 SAMPLES_DIR = PROJECT_ROOT / "vendor" / "lut-match" / "web" / "public" / "samples"
@@ -100,26 +106,7 @@ def _load_image_cached(path: Path):
 
 
 def _infer_idt(filename: str) -> str:
-    lower = filename.lower()
-    if "slog3" in lower:
-        return "slog3"
-    if "clog3" in lower:
-        return "clog3"
-    if "clog2" in lower:
-        return "clog2"
-    if "logc4" in lower:
-        return "logc4"
-    if "logc3" in lower:
-        return "logc3"
-    if "vlog" in lower:
-        return "vlog"
-    if "apple" in lower and "log" in lower:
-        return "apple-log"
-    if "redlog" in lower:
-        return "redlog3g10"
-    if "davinci" in lower or "dwg" in lower:
-        return "davinci-intermediate"
-    return "srgb"
+    return infer_idt_from_filename(filename)
 
 
 def _list_catalog() -> dict:
@@ -163,6 +150,7 @@ def _list_catalog() -> dict:
         "references": refs,
         "uploads": uploads,
         "idts": list(SUPPORTED_IDTS),
+        "idt_catalog": get_idt_catalog(),
         "project_root": str(PROJECT_ROOT),
         "runs_dir": str(RUNS_DIR),
         "multinode_dir": str(MULTINODE_DIR),
@@ -376,14 +364,21 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     tint=tint,
                     saturation=saturation,
                 )
+                if idt in BASE_SUPPORTED_IDTS:
+                    solve_src = src_img
+                    solve_idt = idt
+                else:
+                    solve_src = apply_extended_idt(src_img, idt=idt)
+                    solve_idt = "srgb"
+
                 lut = solve_lut(
-                    src_rgb=src_img,
+                    src_rgb=solve_src,
                     ref_rgbs=[ref_img],
                     size=size,
                     strength=strength,
                     skin_protect=skin_protect,
                     smoothness=smoothness,
-                    idt=idt,
+                    idt=solve_idt,
                     mode=mode,
                     trim=trim,
                 )
@@ -396,7 +391,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
                 save_cube(lut, cube_path, title=title)
                 metrics = {"size": size, **inspect_lut(lut)}
-                graded = apply_lut(src_img, lut)
+                graded = apply_lut(solve_src, lut)
                 save_image(graded, preview_path)
                 elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
 

@@ -31,9 +31,11 @@ from PIL import Image
 from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter
 
-from lut_match.color import (
+from engine.camera_idts import (
     SUPPORTED_IDTS,
-    apply_idt,
+    apply_extended_idt as apply_idt,
+)
+from lut_match.color import (
     linear_to_srgb,
     oklab_to_srgb,
     srgb_to_linear,

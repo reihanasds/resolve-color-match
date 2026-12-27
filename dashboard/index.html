@@ -585,7 +585,7 @@
       <div class="section">
         <span class="section-title">3. Node Parameters</span>
         <div class="field">
-          <label for="idtSelect">Node 1 · Source IDT <span class="val" id="idtHint">auto</span></label>
+          <label for="idtSelect">Node 1 · Source IDT (CST) <span class="val" id="idtHint">auto</span></label>
           <select id="idtSelect"></select>
         </div>
         <div class="field-row">
@@ -1087,15 +1087,36 @@
         state.catalog = data;
         const idtSel = $("idtSelect");
         idtSel.innerHTML = "";
-        data.idts.forEach((idt) => {
-          const opt = document.createElement("option");
-          opt.value = idt;
-          opt.textContent = idt;
-          idtSel.appendChild(opt);
+        const idtCatalog = Array.isArray(data.idt_catalog) && data.idt_catalog.length
+          ? data.idt_catalog
+          : data.idts.map((id) => ({ id, label: id, group: "IDTs", gamut: "" }));
+        const groups = new Map();
+        idtCatalog.forEach((item) => {
+          if (!groups.has(item.group)) groups.set(item.group, []);
+          groups.get(item.group).push(item);
         });
+        groups.forEach((items, groupName) => {
+          const og = document.createElement("optgroup");
+          og.label = groupName;
+          items.forEach((item) => {
+            const opt = document.createElement("option");
+            opt.value = item.id;
+            opt.textContent = item.label;
+            opt.dataset.gamut = item.gamut || "";
+            og.appendChild(opt);
+          });
+          idtSel.appendChild(og);
+        });
+        const updateIdtHint = () => {
+          const sel = idtSel.selectedOptions[0];
+          const gamut = sel ? sel.dataset.gamut : "";
+          $("idtHint").textContent = gamut ? `${idtSel.value} · ${gamut}` : idtSel.value;
+        };
+        idtSel.addEventListener("change", updateIdtHint);
         const defaultSrc = data.sources.find((s) => s.name === "src-cinema-portrait.jpg") || data.sources[0];
         const defaultRef = data.references.find((r) => r.name === "ref-acam-bridge.jpg") || data.references[0];
         if (defaultSrc) selectAsset("src", defaultSrc);
+        updateIdtHint();
         if (defaultRef) selectAsset("ref", defaultRef);
         if (defaultSrc && defaultRef) await runMatch();
       } catch (err) {
