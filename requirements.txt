@@ -1,0 +1,4 @@
+# Core dependencies (installed automatically via `pip install -e ./vendor/lut-match/python`)
+numpy>=1.24
+scipy>=1.10
+pillow>=10.0

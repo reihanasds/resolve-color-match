@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resolve Color Match — Multi-Node + Skin Mask Dashboard</title>
+  <style>
+    :root {
+      --bg: #0c0e12;
+      --panel: #141820;
+      --panel-2: #1a202b;
+      --border: #262e3d;
+      --text: #e6ebf5;
+      --muted: #8f9bb3;
+      --accent: #f59e0b;
+      --accent-hover: #fbbf24;
+      --cyan: #38bdf8;
+      --green: #34d399;
+      --pink: #f472b6;
+      --warn: #fb923c;
+      --danger: #f87171;
+      --radius: 10px;
+      --mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+      --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      height: 54px;
+      padding: 0 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 15px;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--cyan));
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.55);
+    }
+    .badge {
+      font-size: 11px;
+      font-family: var(--mono);
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      min-height: calc(100vh - 54px);
+    }
+
+    aside {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .section {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      flex-shrink: 0;
+    }
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.75px;
+      color: var(--muted);
+    }
+
+    .thumb-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .thumb-card {
+      position: relative;
+      border: 2px solid transparent;
+      border-radius: 7px;
+      overflow: hidden;
+      cursor: pointer;
+      background: #0b0d10;
+      min-height: 74px;
+      transition: border-color 0.15s;
+    }
+    .thumb-card:hover { border-color: #4b5873; }
+    .thumb-card.active { border-color: var(--accent); }
+    .thumb-card img {
+      width: 100%;
+      height: 54px;
+      object-fit: cover;
+      display: block;
+    }
+    .thumb-label {
+      font-size: 10px;
+      padding: 3px 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text);
+      background: rgba(12, 14, 18, 0.92);
+    }
+
+    .upload-btn {
+      font-size: 11px;
+      color: var(--cyan);
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px dashed rgba(56, 189, 248, 0.45);
+      border-radius: 6px;
+      padding: 3px 8px;
+      cursor: pointer;
+    }
+    .upload-btn:hover { background: rgba(56, 189, 248, 0.2); }
+    input[type="file"] { display: none; }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .field label {
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .field label span.val {
+      font-family: var(--mono);
+      color: var(--text);
+      font-size: 11px;
+    }
+
+    select, input[type="text"] {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 12px;
+      outline: none;
+    }
+    select:focus, input[type="text"]:focus { border-color: var(--accent); }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px;
+      background: var(--bg);
+      padding: 3px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+    }
+    .segmented.cols-3 { grid-template-columns: repeat(3, 1fr); }
+    .seg-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-radius: 5px;
+      padding: 5px 6px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .seg-btn.active {
+      background: var(--accent);
+      color: #111;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: var(--accent);
+      color: #111;
+      border: none;
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:disabled { opacity: 0.55; cursor: wait; }
+
+    .btn-secondary {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-secondary.download-ready {
+      background: rgba(52, 211, 153, 0.14);
+      border-color: rgba(52, 211, 153, 0.45);
+      color: var(--green);
+    }
+
+    .link-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 11px;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .workspace {
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+
+    .viewer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .view-modes { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill-btn {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .pill-btn.active {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .pill-btn.skin-pill.active {
+      background: rgba(244, 114, 182, 0.18);
+      border-color: var(--pink);
+      color: var(--pink);
+    }
+
+    .stage-grid {
+      display: grid;
+      grid-template-columns: 1fr 260px;
+      gap: 12px;
+      align-items: stretch;
+      flex-shrink: 0;
+    }
+
+    .wipe-shell {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #060709;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      user-select: none;
+      touch-action: none;
+    }
+    .wipe-shell img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+    }
+    #imgAfterWrap {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      clip-path: inset(0 0 0 50%);
+    }
+    #wipeLine {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background: rgba(255, 255, 255, 0.9);
+      cursor: ew-resize;
+      z-index: 5;
+    }
+    #wipeHandle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #111;
+      font-weight: 800;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .corner-tag {
+      position: absolute;
+      top: 10px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-family: var(--mono);
+      background: rgba(12, 14, 18, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      z-index: 4;
+    }
+    .tag-left { left: 10px; }
+    .tag-right { right: 10px; color: var(--accent); }
+
+    .loading-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(12, 14, 18, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--accent);
+    }
+    .loading-overlay.show { display: flex; }
+
+    .ref-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .ref-monitor, .skin-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .ref-monitor img {
+      width: 100%;
+      height: 118px;
+      object-fit: cover;
+      display: block;
+      background: #060709;
+    }
+    .ref-meta, .skin-card-body {
+      padding: 8px 10px;
+      font-size: 10.5px;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .ref-meta strong, .skin-card-body strong { color: var(--text); font-size: 12px; }
+
+    .swatch-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .swatch-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px;
+      text-align: center;
+    }
+    .swatch-box {
+      height: 22px;
+      border-radius: 4px;
+      margin-bottom: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    .swatch-cap { font-size: 9.5px; color: var(--muted); }
+    .swatch-val { font-size: 10px; font-family: var(--mono); color: var(--text); }
+
+    /* Resolve-style 6-Node Tree Strip */
+    .node-strip {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .node-cards {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+    .node-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 9px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color 0.15s;
+    }
+    .node-card:hover { border-color: #4b5873; }
+    .node-card.active {
+      border-color: var(--accent);
+      background: rgba(245, 158, 11, 0.08);
+    }
+    .node-card.skin-node.active {
+      border-color: var(--pink);
+      background: rgba(244, 114, 182, 0.1);
+    }
+    .node-num {
+      font-size: 10px;
+      font-family: var(--mono);
+      color: var(--cyan);
+      display: flex;
+      justify-content: space-between;
+    }
+    .node-name { font-size: 12px; font-weight: 700; color: var(--text); }
+    .node-desc { font-size: 10.5px; color: var(--muted); line-height: 1.3; }
+    .node-dl {
+      margin-top: 3px;
+      font-size: 10px;
+      color: var(--green);
+      text-decoration: none;
+      font-family: var(--mono);
+    }
+    .node-dl:hover { text-decoration: underline; }
+
+    .cli-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .cli-code {
+      background: #090b0f;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #cbd5e1;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .status-banner { font-size: 12px; color: var(--muted); }
+    .status-banner.error { color: var(--danger); }
+    .status-banner.success { color: var(--green); }
+    .ok { color: var(--green); }
+    .warn { color: var(--warn); }
+
+    @media (max-width: 1180px) {
+      main { grid-template-columns: 1fr; }
+      .stage-grid { grid-template-columns: 1fr; }
+      .node-cards { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>Resolve Color Match Dashboard</span>
+      <span class="badge">Tahap 2 · Opsi A Multi-Node + Skin Mask</span>
+    </div>
+    <div class="header-actions">
+      <a id="downloadBtn" class="btn-secondary" href="#" download style="pointer-events:none;opacity:0.45;">
+        ⬇ Download Resolve Bundle
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <aside>
+      <div class="section">
+        <span class="section-title">Pipeline Mode</span>
+        <div class="segmented" id="pipelineSeg">
+          <button class="seg-btn active" data-val="multinode" type="button">6-Node + Skin Mask</button>
+          <button class="seg-btn" data-val="single" type="button">Single .cube</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <span class="section-title">1. Source Footage Frame</span>
+          <label class="upload-btn">
+            + Upload Frame
+            <input id="uploadSrc" type="file" accept="image/*" />
+          </label>
+        </div>
+        <div id="srcGrid" class="thumb-grid"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <span class="section-title">2. Reference Film Still</span>
+          <label class="upload-btn">
+            + Upload Ref
+            <input id="uploadRef" type="file" accept="image/*" />
+          </label>
+        </div>
+        <div id="refGrid" class="thumb-grid"></div>
+      </div>
+
+      <div class="section">
+        <span class="section-title">3. Node Parameters</span>
+        <div class="field">
+          <label for="idtSelect">Node 1 · Source IDT <span class="val" id="idtHint">auto</span></label>
+          <select id="idtSelect"></select>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Transfer Mode</label>
+            <div class="segmented" id="modeSeg">
+              <button class="seg-btn active" data-val="balanced" type="button">Balanced</button>
+              <button class="seg-btn" data-val="creative" type="button">Creative</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>LUT Grid Size</label>
+            <div class="segmented cols-3" id="sizeSeg">
+              <button class="seg-btn" data-val="17" type="button">17³</button>
+              <button class="seg-btn active" data-val="33" type="button">33³</button>
+              <button class="seg-btn" data-val="65" type="button">65³</button>
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label for="strength">Master Strength <span class="val" id="strengthVal">0.85</span></label>
+          <input id="strength" type="range" min="0" max="1" step="0.05" value="0.85" />
+        </div>
+        <div id="multinodeSliders">
+          <div class="field">
+            <label for="toneStrength">Node 3 · Tone/Contrast <span class="val" id="toneStrengthVal">0.85</span></label>
+            <input id="toneStrength" type="range" min="0" max="1" step="0.05" value="0.85" />
+          </div>
+          <div class="field" style="margin-top:6px;">
+            <label for="colorStrength">Node 4 · Global Color <span class="val" id="colorStrengthVal">0.85</span></label>
+            <input id="colorStrength" type="range" min="0" max="1" step="0.05" value="0.85" />
+          </div>
+          <div class="field" style="margin-top:6px;">
+            <label for="skinStrength">Node 5 · Skin Match to Ref <span class="val" id="skinStrengthVal">0.80</span></label>
+            <input id="skinStrength" type="range" min="0" max="1" step="0.05" value="0.80" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="skinProtect">Global Skin Protect <span class="val" id="skinProtectVal">0.85</span></label>
+          <input id="skinProtect" type="range" min="0" max="1" step="0.05" value="0.85" />
+        </div>
+        <div class="field">
+          <label for="smoothness">Smoothness <span class="val" id="smoothnessVal">0.35</span></label>
+          <input id="smoothness" type="range" min="0" max="1" step="0.05" value="0.35" />
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <span class="section-title">4. Primary Trim (Node 2 CDL)</span>
+          <button id="resetTrimBtn" class="link-btn" type="button">Reset</button>
+        </div>
+        <div class="field">
+          <label for="exposure">Exposure (stops) <span class="val" id="exposureVal">0.00</span></label>
+          <input id="exposure" type="range" min="-1" max="1" step="0.05" value="0" />
+        </div>
+        <div class="field">
+          <label for="contrast">Contrast <span class="val" id="contrastVal">0.00</span></label>
+          <input id="contrast" type="range" min="-0.5" max="0.5" step="0.05" value="0" />
+        </div>
+        <div class="field">
+          <label for="temp">Temp <span class="val" id="tempVal">0.00</span></label>
+          <input id="temp" type="range" min="-1" max="1" step="0.05" value="0" />
+        </div>
+        <div class="field">
+          <label for="tint">Tint <span class="val" id="tintVal">0.00</span></label>
+          <input id="tint" type="range" min="-1" max="1" step="0.05" value="0" />
+        </div>
+        <div class="field">
+          <label for="saturation">Saturation <span class="val" id="saturationVal">1.00</span></label>
+          <input id="saturation" type="range" min="0" max="2" step="0.05" value="1" />
+        </div>
+        <div class="field">
+          <label for="lutTitle">Preset / Node Prefix</label>
+          <input id="lutTitle" type="text" placeholder="Auto dari nama source + ref" />
+        </div>
+      </div>
+
+      <button id="runBtn" class="btn-primary" type="button">Generate Multi-Node Grade</button>
+    </aside>
+
+    <section class="workspace">
+      <div class="viewer-bar">
+        <div class="view-modes">
+          <button class="pill-btn active" data-view="split" type="button">Split Wipe</button>
+          <button class="pill-btn" data-view="after" type="button">Active Node</button>
+          <button class="pill-btn" data-view="before" type="button">Source Only</button>
+          <button class="pill-btn skin-pill" data-view="skin_mask" type="button">Shift+H · Skin Mask</button>
+        </div>
+        <div id="statusBanner" class="status-banner">Memuat sample bawaan...</div>
+      </div>
+
+      <div class="stage-grid">
+        <div id="wipeShell" class="wipe-shell">
+          <img id="imgBefore" alt="Source frame" />
+          <div id="imgAfterWrap">
+            <img id="imgAfter" alt="Graded preview" />
+          </div>
+          <div id="wipeLine"><div id="wipeHandle">⇄</div></div>
+          <div class="corner-tag tag-left">BEFORE · Source</div>
+          <div id="afterTag" class="corner-tag tag-right">AFTER · 6-Node Final</div>
+          <div id="loadingOverlay" class="loading-overlay">Decomposing nodes &amp; matching skin tone...</div>
+        </div>
+
+        <div class="ref-col">
+          <div class="ref-monitor">
+            <img id="imgRef" alt="Reference still" />
+            <div class="ref-meta">
+              <strong>Reference Film Still</strong>
+              <span id="refNameText">-</span>
+            </div>
+          </div>
+
+          <div id="skinCard" class="skin-card">
+            <div class="skin-card-body">
+              <strong>Node 5 · Reference Skin Match</strong>
+              <div class="swatch-row">
+                <div class="swatch-item">
+                  <div id="swSrc" class="swatch-box"></div>
+                  <div class="swatch-cap">Src Skin</div>
+                  <div id="swSrcTxt" class="swatch-val">-</div>
+                </div>
+                <div class="swatch-item">
+                  <div id="swRef" class="swatch-box"></div>
+                  <div class="swatch-cap">Ref Skin</div>
+                  <div id="swRefTxt" class="swatch-val">-</div>
+                </div>
+                <div class="swatch-item">
+                  <div id="swTgt" class="swatch-box"></div>
+                  <div class="swatch-cap">Target</div>
+                  <div id="swTgtTxt" class="swatch-val">-</div>
+                </div>
+              </div>
+              <div id="skinModeBadge" style="font-family:var(--mono);color:var(--pink);font-size:10.5px;">-</div>
+              <div id="skinNote" style="line-height:1.35;">-</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="nodeStrip" class="node-strip">
+        <div class="section-head">
+          <span class="section-title">DaVinci Resolve 6-Node Layer Mixer Inspector (Klik node untuk preview stage)</span>
+          <span id="elapsedText" style="font-family:var(--mono);font-size:11px;color:var(--muted);">-</span>
+        </div>
+        <div class="node-cards">
+          <div class="node-card" data-stage="primary">
+            <div class="node-num"><span>NODE 02</span><span>SetCDL</span></div>
+            <div class="node-name">PRIMARY_CDL</div>
+            <div class="node-desc" id="n2Desc">Exposure &amp; WB</div>
+          </div>
+          <div class="node-card" data-stage="tone">
+            <div class="node-num"><span>NODE 03</span><span id="n3Inv">0% inv</span></div>
+            <div class="node-name">TONE_CONTRAST</div>
+            <div class="node-desc">Luma-only 33³ .cube</div>
+            <a id="n3Dl" class="node-dl" href="#" download>⬇ tone.cube</a>
+          </div>
+          <div class="node-card" data-stage="global_color">
+            <div class="node-num"><span>NODE 04</span><span id="n4Inv">0% inv</span></div>
+            <div class="node-name">GLOBAL_COLOR</div>
+            <div class="node-desc">Chroma/Split-tone .cube</div>
+            <a id="n4Dl" class="node-dl" href="#" download>⬇ global.cube</a>
+          </div>
+          <div class="node-card skin-node" data-stage="skin_mask">
+            <div class="node-num"><span>NODE 05</span><span id="n5Inv">0% inv</span></div>
+            <div class="node-name">SKIN_MATCH</div>
+            <div class="node-desc" id="n5Desc">HSL Mask + Ref Skin</div>
+            <a id="n5Dl" class="node-dl" href="#" download>⬇ skin.cube</a>
+          </div>
+          <div class="node-card active" data-stage="final">
+            <div class="node-num"><span>MIXER</span><span>FINAL</span></div>
+            <div class="node-name">LAYER MIXER</div>
+            <div class="node-desc">Global + Masked Skin</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cli-box">
+        <div class="section-head">
+          <span class="section-title">Reproducible CLI Command</span>
+          <button id="copyCliBtn" class="btn-secondary" type="button">Copy CLI</button>
+        </div>
+        <pre id="cliCode" class="cli-code">-</pre>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      pipeline: "multinode",
+      src: null,
+      ref: null,
+      mode: "balanced",
+      size: 33,
+      view: "split",
+      activeStage: "final",
+      wipePct: 50,
+      catalog: null,
+      lastResult: null,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function setStatus(msg, cls = "") {
+      const el = $("statusBanner");
+      el.textContent = msg;
+      el.className = "status-banner" + (cls ? " " + cls : "");
+    }
+
+    function bindRange(id) {
+      const el = $(id);
+      const out = $(id + "Val");
+      const update = () => { out.textContent = Number(el.value).toFixed(2); };
+      el.addEventListener("input", update);
+      update();
+    }
+    ["strength", "toneStrength", "colorStrength", "skinStrength", "skinProtect", "smoothness", "exposure", "contrast", "temp", "tint", "saturation"].forEach(bindRange);
+
+    function bindSegmented(containerId, key, parseFn = (v) => v, onChange = null) {
+      const box = $(containerId);
+      box.querySelectorAll(".seg-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          box.querySelectorAll(".seg-btn").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          state[key] = parseFn(btn.dataset.val);
+          if (onChange) onChange(state[key]);
+        });
+      });
+    }
+
+    bindSegmented("pipelineSeg", "pipeline", (v) => v, (val) => {
+      const isMulti = val === "multinode";
+      $("multinodeSliders").style.display = isMulti ? "block" : "none";
+      $("nodeStrip").style.display = isMulti ? "flex" : "none";
+      $("skinCard").style.display = isMulti ? "block" : "none";
+      $("runBtn").textContent = isMulti ? "Generate Multi-Node Grade" : "Generate Single .cube";
+    });
+    bindSegmented("modeSeg", "mode");
+    bindSegmented("sizeSeg", "size", Number);
+
+    $("resetTrimBtn").addEventListener("click", () => {
+      Object.entries({ exposure: 0, contrast: 0, temp: 0, tint: 0, saturation: 1 }).forEach(([k, v]) => {
+        $(k).value = v;
+        $(k).dispatchEvent(new Event("input"));
+      });
+    });
+
+    function renderThumbs(containerId, items, role) {
+      const box = $(containerId);
+      box.innerHTML = "";
+      items.forEach((item) => {
+        const card = document.createElement("div");
+        const isActive = state[role] && state[role].kind === item.kind && state[role].name === item.name;
+        card.className = "thumb-card" + (isActive ? " active" : "");
+        card.title = item.name;
+        card.innerHTML = `<img src="${item.url}" alt="${item.label}" loading="lazy" /><div class="thumb-label">${item.label}</div>`;
+        card.addEventListener("click", () => selectAsset(role, item));
+        box.appendChild(card);
+      });
+    }
+
+    function selectAsset(role, item) {
+      state[role] = { kind: item.kind, name: item.name, url: item.url, label: item.label };
+      if (role === "src") {
+        $("imgBefore").src = item.url;
+        if (item.suggested_idt) {
+          $("idtSelect").value = item.suggested_idt;
+          $("idtHint").textContent = "suggested: " + item.suggested_idt;
+        }
+      } else {
+        $("imgRef").src = item.url;
+        $("refNameText").textContent = item.name;
+      }
+      refreshThumbSelections();
+    }
+
+    function refreshThumbSelections() {
+      if (!state.catalog) return;
+      const srcItems = [
+        ...state.catalog.uploads.filter((u) => u.name.startsWith("src_")),
+        ...state.catalog.sources,
+      ];
+      const refItems = [
+        ...state.catalog.uploads.filter((u) => u.name.startsWith("ref_")),
+        ...state.catalog.references,
+      ];
+      renderThumbs("srcGrid", srcItems, "src");
+      renderThumbs("refGrid", refItems, "ref");
+    }
+
+    async function handleUpload(role, file) {
+      if (!file) return;
+      setStatus(`Mengunggah ${file.name}...`);
+      const dataUrl = await new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(fr.result);
+        fr.onerror = reject;
+        fr.readAsDataURL(file);
+      });
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role, filename: file.name, dataUrl }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Upload gagal");
+      state.catalog.uploads.unshift(data);
+      selectAsset(role, data);
+      setStatus(`Berhasil upload ${file.name} (${data.width}x${data.height})`, "success");
+    }
+
+    $("uploadSrc").addEventListener("change", (e) => handleUpload("src", e.target.files[0]).catch((err) => setStatus(err.message, "error")));
+    $("uploadRef").addEventListener("change", (e) => handleUpload("ref", e.target.files[0]).catch((err) => setStatus(err.message, "error")));
+
+    function setWipe(pct) {
+      state.wipePct = Math.max(0, Math.min(100, pct));
+      $("imgAfterWrap").style.clipPath = `inset(0 0 0 ${state.wipePct}%)`;
+      $("wipeLine").style.left = `${state.wipePct}%`;
+    }
+
+    const STAGE_LABELS = {
+      primary: "NODE 02 · PRIMARY_CDL",
+      tone: "NODE 03 · +TONE_CONTRAST",
+      global_color: "NODE 04 · +GLOBAL_COLOR",
+      skin_mask: "NODE 05 · SHIFT+H SKIN MASK",
+      final: "AFTER · 6-NODE LAYER MIXER",
+    };
+
+    function showStage(stageKey) {
+      state.activeStage = stageKey;
+      document.querySelectorAll(".node-card").forEach((c) => {
+        c.classList.toggle("active", c.dataset.stage === stageKey);
+      });
+      if (state.lastResult && state.lastResult.pipeline === "multinode") {
+        const url = state.lastResult.preview_urls[stageKey] || state.lastResult.preview_urls.final;
+        $("imgAfter").src = url;
+        $("afterTag").textContent = STAGE_LABELS[stageKey] || "AFTER";
+      }
+    }
+
+    document.querySelectorAll(".node-card").forEach((card) => {
+      card.addEventListener("click", (e) => {
+        if (e.target.tagName === "A") return;
+        const st = card.dataset.stage;
+        showStage(st);
+        if (st === "skin_mask") {
+          applyViewMode("skin_mask");
+        } else if (state.view === "skin_mask") {
+          applyViewMode("split");
+        }
+      });
+    });
+
+    function applyViewMode(mode) {
+      state.view = mode;
+      document.querySelectorAll(".pill-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === mode));
+      const line = $("wipeLine");
+      if (mode === "skin_mask") {
+        showStage("skin_mask");
+        line.style.display = "none";
+        $("imgAfterWrap").style.clipPath = "inset(0 0 0 0%)";
+      } else if (mode === "split") {
+        if (state.activeStage === "skin_mask") showStage("final");
+        line.style.display = "block";
+        setWipe(state.wipePct);
+      } else if (mode === "after") {
+        if (state.activeStage === "skin_mask") showStage("final");
+        line.style.display = "none";
+        $("imgAfterWrap").style.clipPath = "inset(0 0 0 0%)";
+      } else if (mode === "before") {
+        line.style.display = "none";
+        $("imgAfterWrap").style.clipPath = "inset(0 0 0 100%)";
+      }
+    }
+    document.querySelectorAll(".pill-btn").forEach((b) => b.addEventListener("click", () => applyViewMode(b.dataset.view)));
+
+    let dragging = false;
+    const shell = $("wipeShell");
+    const updateFromClientX = (clientX) => {
+      if (state.view !== "split") return;
+      const rect = shell.getBoundingClientRect();
+      setWipe(((clientX - rect.left) / rect.width) * 100);
+    };
+    shell.addEventListener("pointerdown", (e) => {
+      if (state.view !== "split") return;
+      dragging = true;
+      shell.setPointerCapture(e.pointerId);
+      updateFromClientX(e.clientX);
+    });
+    shell.addEventListener("pointermove", (e) => { if (dragging) updateFromClientX(e.clientX); });
+    shell.addEventListener("pointerup", () => { dragging = false; });
+
+    async function runMatch() {
+      if (!state.src || !state.ref) {
+        setStatus("Pilih source frame dan reference still terlebih dahulu.", "error");
+        return;
+      }
+      $("runBtn").disabled = true;
+      $("loadingOverlay").classList.add("show");
+      setStatus("Memproses color matching...");
+
+      try {
+        const isMulti = state.pipeline === "multinode";
+        const endpoint = isMulti ? "/api/match-multinode" : "/api/match";
+        const payload = {
+          src: { kind: state.src.kind, name: state.src.name },
+          ref: { kind: state.ref.kind, name: state.ref.name },
+          idt: $("idtSelect").value,
+          mode: state.mode,
+          size: state.size,
+          strength: Number($("strength").value),
+          tone_strength: Number($("toneStrength").value),
+          color_strength: Number($("colorStrength").value),
+          skin_strength: Number($("skinStrength").value),
+          skin_protect: Number($("skinProtect").value),
+          smoothness: Number($("smoothness").value),
+          exposure: Number($("exposure").value),
+          contrast: Number($("contrast").value),
+          temp: Number($("temp").value),
+          tint: Number($("tint").value),
+          saturation: Number($("saturation").value),
+          title: $("lutTitle").value.trim(),
+        };
+
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Gagal menjalankan matching");
+        state.lastResult = data;
+
+        $("imgBefore").src = data.source_url;
+        $("cliCode").textContent = data.cli_command;
+
+        const dl = $("downloadBtn");
+        dl.style.pointerEvents = "auto";
+        dl.style.opacity = "1";
+        dl.classList.add("download-ready");
+
+        if (isMulti) {
+          const nodes = data.nodes;
+          const pcdl = nodes.PRIMARY_CDL.cdl;
+          $("n2Desc").textContent = `S:${pcdl.slope.map((v) => v.toFixed(2)).join("/")} P:${pcdl.power[0].toFixed(2)}`;
+          $("n3Inv").textContent = `${(nodes.TONE_CONTRAST.metrics.inversion_rate * 100).toFixed(1)}% inv`;
+          $("n4Inv").textContent = `${(nodes.GLOBAL_COLOR.metrics.inversion_rate * 100).toFixed(1)}% inv`;
+          $("n5Inv").textContent = `${(nodes.SKIN_MATCH.metrics.inversion_rate * 100).toFixed(1)}% inv`;
+
+          $("n3Dl").href = data.lut_downloads.TONE_CONTRAST;
+          $("n4Dl").href = data.lut_downloads.GLOBAL_COLOR;
+          $("n5Dl").href = data.lut_downloads.SKIN_MATCH;
+
+          const sa = nodes.SKIN_MATCH.analysis;
+          $("swSrc").style.background = sa.source_skin.hex;
+          $("swSrcTxt").textContent = `${sa.source_skin.hue_deg}°`;
+          $("swRef").style.background = sa.reference_skin.hex;
+          $("swRefTxt").textContent = sa.reference_skin.has_skin ? `${sa.reference_skin.hue_deg}°` : "none";
+          $("swTgt").style.background = sa.target_skin.hex;
+          $("swTgtTxt").textContent = `${sa.target_skin.hue_deg}°`;
+          $("skinModeBadge").textContent = `${sa.mode} · dHue ${sa.delta.hue_deg >= 0 ? "+" : ""}${sa.delta.hue_deg}° · C×${sa.delta.chroma_scale}`;
+          $("skinNote").textContent = sa.note;
+          $("n5Desc").textContent = `dHue ${sa.delta.hue_deg >= 0 ? "+" : ""}${sa.delta.hue_deg}° · ${sa.mode === "direct_reference_skin" ? "Direct Ref" : "Harmonized"}`;
+          $("elapsedText").textContent = `${data.elapsed_ms} ms · 3 × ${payload.size}³ .cube + CDL`;
+
+          dl.href = data.bundle_download_url;
+          dl.download = data.bundle_name;
+          dl.textContent = `⬇ Download ${data.bundle_name}`;
+
+          showStage(state.view === "skin_mask" ? "skin_mask" : "final");
+          setStatus(`Multi-node selesai dalam ${data.elapsed_ms} ms — 3 LUT (0% inv) + CDL + Skin Match siap di ${data.out_dir}`, "success");
+        } else {
+          $("imgAfter").src = data.preview_url;
+          $("afterTag").textContent = `AFTER · ${data.cube_name}`;
+          dl.href = data.download_url;
+          dl.download = data.cube_name;
+          dl.textContent = `⬇ Download ${data.cube_name}`;
+          setStatus(`Single LUT selesai dalam ${data.elapsed_ms} ms — ${data.cube_path}`, "success");
+        }
+      } catch (err) {
+        setStatus(err.message, "error");
+      } finally {
+        $("runBtn").disabled = false;
+        $("loadingOverlay").classList.remove("show");
+      }
+    }
+
+    $("runBtn").addEventListener("click", runMatch);
+    $("copyCliBtn").addEventListener("click", async () => {
+      await navigator.clipboard.writeText($("cliCode").textContent);
+      $("copyCliBtn").textContent = "Copied!";
+      setTimeout(() => { $("copyCliBtn").textContent = "Copy CLI"; }, 1400);
+    });
+
+    async function init() {
+      try {
+        const res = await fetch("/api/samples");
+        const data = await res.json();
+        state.catalog = data;
+        const idtSel = $("idtSelect");
+        idtSel.innerHTML = "";
+        data.idts.forEach((idt) => {
+          const opt = document.createElement("option");
+          opt.value = idt;
+          opt.textContent = idt;
+          idtSel.appendChild(opt);
+        });
+        const defaultSrc = data.sources.find((s) => s.name === "src-cinema-portrait.jpg") || data.sources[0];
+        const defaultRef = data.references.find((r) => r.name === "ref-acam-bridge.jpg") || data.references[0];
+        if (defaultSrc) selectAsset("src", defaultSrc);
+        if (defaultRef) selectAsset("ref", defaultRef);
+        if (defaultSrc && defaultRef) await runMatch();
+      } catch (err) {
+        setStatus("Gagal memuat katalog sample: " + err.message, "error");
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
